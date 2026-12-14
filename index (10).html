@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ffffff">
+<title>Auraven AI</title>
+<style>
+:root {
+  --bg:#ffffff; --panel:#f7f7f8; --surface:#ffffff;
+  --text:#202123; --muted:#858585; --border:#e7e7e7;
+  --user:#f1f1f1; --shadow:0 8px 35px rgba(0,0,0,.09);
+}
+body.dark {
+  --bg:#212121; --panel:#171717; --surface:#252525;
+  --text:#eeeeee; --muted:#a0a0a0; --border:#383838;
+  --user:#303030; --shadow:0 8px 35px rgba(0,0,0,.3);
+}
+* {box-sizing:border-box}
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:Inter,Arial,sans-serif; height:100dvh; overflow:hidden;
+}
+button,input,textarea {font:inherit}
+button {cursor:pointer; color:inherit}
+.app {height:100dvh; display:flex; overflow:hidden}
+
+/* Sidebar */
+.sidebar {
+  width:265px; background:var(--panel); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; padding:15px; flex-shrink:0;
+  transition:transform .25s ease, margin .25s ease;
+}
+.sidebar.closed {margin-left:-265px}
+.side-top {display:flex; align-items:center; justify-content:space-between}
+.logo {font-weight:800; font-size:20px; letter-spacing:-.7px}
+.icon-btn {border:0; background:transparent; border-radius:9px; padding:10px; font-size:18px}
+.icon-btn:hover {background:var(--user)}
+.new-chat {
+  margin-top:24px; padding:12px; border:1px solid var(--border);
+  border-radius:10px; background:var(--surface); text-align:left; font-weight:600;
+}
+.new-chat:hover {background:var(--user)}
+.side-label {margin:27px 5px 10px; color:var(--muted); font-size:12px; font-weight:700}
+.chat-list {overflow-y:auto; flex:1}
+.chat-item {
+  display:flex; align-items:center; gap:5px; padding:10px;
+  border-radius:9px; font-size:13px; cursor:pointer;
+}
+.chat-item:hover,.chat-item.active {background:var(--user)}
+.chat-name {flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.delete-one {border:0; background:transparent; color:var(--muted); font-size:17px; padding:2px 5px}
+.side-bottom {border-top:1px solid var(--border); padding-top:10px}
+.side-action {
+  display:block; width:100%; padding:11px; text-align:left;
+  border:0; border-radius:8px; background:transparent; font-size:13px;
+}
+.side-action:hover {background:var(--user)}
+
+/* Main */
+.main {flex:1; min-width:0; display:flex; flex-direction:column}
+.header {
+  height:62px; flex-shrink:0; display:flex; align-items:center;
+  justify-content:space-between; padding:0 20px;
+  border-bottom:1px solid var(--border); background:var(--bg);
+}
+.header-left,.header-right {display:flex; align-items:center; gap:10px}
+.header-title {font-size:18px; font-weight:750}
+.header-btn {
+  background:transparent; border:1px solid var(--border);
+  border-radius:9px; padding:9px 12px; font-size:12px;
+}
+.header-btn:hover {background:var(--user)}
+.content {flex:1; min-height:0; overflow-y:auto; scroll-behavior:smooth}
+.messages {width:min(800px,100%); margin:auto; padding:25px 22px 35px}
+.welcome {
+  min-height:60vh; display:flex; flex-direction:column;
+  justify-content:center; align-items:center; text-align:center;
+}
+.welcome h1 {font-size:36px; margin:0 0 12px; letter-spacing:-1.5px}
+.welcome p {color:var(--muted); font-size:15px}
+.message {margin:25px 0; display:flex; flex-direction:column; gap:8px}
+.message.user {align-items:flex-end}
+.message.assistant {align-items:flex-start}
+.role {font-size:12px; color:var(--muted); font-weight:700}
+.bubble {max-width:100%; line-height:1.75; font-size:15px; overflow-wrap:anywhere}
+.user .bubble {background:var(--user); padding:12px 16px; border-radius:17px; max-width:85%}
+.assistant .bubble {width:100%}
+.bubble p {margin:7px 0 13px}
+.bubble pre {
+  position:relative; background:#171717; color:#eeeeee;
+  padding:43px 15px 15px; border-radius:11px; overflow-x:auto; font-size:13px;
+}
+.copy-code {
+  position:absolute; top:9px; right:9px; background:#353535;
+  border:1px solid #555; color:white; border-radius:6px; padding:5px 9px; font-size:11px;
+}
+.bubble :not(pre)>code {background:var(--user); padding:3px 5px; border-radius:5px; font-size:.9em}
+
+/* Composer */
+.composer-area {flex-shrink:0; padding:12px 18px 8px; background:var(--bg)}
+.composer {
+  width:min(800px,100%); margin:auto; border:1px solid var(--border);
+  border-radius:18px; padding:10px 12px; background:var(--surface);
+}
+.attachments {display:flex; gap:8px; flex-wrap:wrap; padding:4px}
+.attachment {
+  position:relative; width:65px; height:65px; border:1px solid var(--border);
+  border-radius:8px; overflow:hidden; display:flex; align-items:center;
+  justify-content:center; font-size:10px; color:var(--muted); background:var(--panel);
+}
+.attachment img {width:100%; height:100%; object-fit:cover}
+.remove-file {
+  position:absolute; right:2px; top:2px; background:#222; color:white;
+  border:0; border-radius:50%; width:19px; height:19px;
+}
+#prompt {
+  width:100%; border:0; outline:0; resize:none; background:transparent;
+  color:var(--text); padding:10px 5px; max-height:160px; min-height:43px; font-size:15px;
+}
+.composer-bottom {display:flex; align-items:center; justify-content:space-between}
+.composer-left,.composer-right {display:flex; gap:8px; align-items:center}
+.tool-btn {border:0; background:transparent; border-radius:9px; padding:9px 11px; color:var(--muted); font-size:17px}
+.send-btn {width:38px; height:38px; border:0; border-radius:11px; background:var(--text); color:var(--bg); font-size:18px}
+#fileInput {display:none}
+
+/* Footer */
+.footer {width:min(800px,100%); margin:auto; text-align:center; padding:5px 10px 10px; background:var(--bg)}
+.footer-main {font-size:11px; color:var(--muted)}
+.footer-warning {font-size:10px; color:var(--muted); margin-top:3px}
+.footer-copy {font-size:9px; color:var(--muted); margin-top:3px}
+
+/* Settings */
+.modal-backdrop {
+  position:fixed; inset:0; background:#0008; display:none;
+  align-items:center; justify-content:center; z-index:20; padding:20px;
+}
+.modal-backdrop.show {display:flex}
+.modal {
+  width:min(420px,100%); padding:23px; border:1px solid var(--border);
+  border-radius:17px; background:var(--surface); box-shadow:var(--shadow);
+}
+.modal h2 {font-size:19px; margin:0 0 18px}
+.modal label {font-size:13px; color:var(--muted)}
+.modal input {
+  width:100%; margin:8px 0 15px; padding:12px; background:var(--bg);
+  color:var(--text); border:1px solid var(--border); border-radius:9px; outline:none;
+}
+.modal-buttons {display:flex; justify-content:flex-end; gap:9px}
+.primary {background:var(--text); color:var(--bg); border:0; padding:10px 17px; border-radius:9px}
+.secondary {background:var(--user); border:1px solid var(--border); padding:10px 17px; border-radius:9px}
+.status {font-size:12px; color:var(--muted); margin-top:10px}
+.toast {
+  position:fixed; bottom:100px; left:50%; transform:translateX(-50%);
+  background:var(--text); color:var(--bg); padding:10px 16px;
+  border-radius:10px; font-size:12px; display:none; z-index:30;
+}
+@media(max-width:650px) {
+  .sidebar {position:fixed; z-index:15; top:0; bottom:0; left:0; width:270px; margin-left:0}
+  .sidebar.closed {transform:translateX(-100%); margin-left:0}
+  .header {padding:0 12px}
+  .header-title {font-size:16px}
+  .header-btn {padding:8px; font-size:11px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar closed" id="sidebar">
+    <div class="side-top">
+      <div class="logo">Auraven AI</div>
+      <button class="icon-btn" id="closeSidebar">✕</button>
+    </div>
+    <button class="new-chat" id="newChat">＋ New Chat</button>
+    <div class="side-label">YOUR CHATS</div>
+    <div class="chat-list" id="chatList"></div>
+    <div class="side-bottom">
+      <button class="side-action" id="sideDownload">↓ Download Chat</button>
+      <button class="side-action" id="sideSettings">⚙ Settings</button>
+      <button class="side-action" id="deleteHistory">♲ Delete History</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="header">
+      <div class="header-left">
+        <button class="icon-btn" id="openSidebar">☰</button>
+        <div class="header-title">Auraven AI</div>
+      </div>
+      <div class="header-right">
+        <button class="header-btn" id="download">↓ Download Chat</button>
+        <button class="icon-btn" id="settings">⚙</button>
+      </div>
+    </header>
+
+    <section class="content" id="content">
+      <div class="messages" id="messages"></div>
+    </section>
+
+    <div class="composer-area">
+      <div class="composer">
+        <div class="attachments" id="attachments"></div>
+        <textarea id="prompt" rows="1" placeholder="Message Auraven AI..."></textarea>
+        <div class="composer-bottom">
+          <div class="composer-left">
+            <button class="tool-btn" id="upload">＋</button>
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,.pdf,.txt,.csv,.js,.html,.css,.json,.py">
+            <span style="font-size:11px;color:var(--muted)">Attach files</span>
+          </div>
+          <div class="composer-right">
+            <button class="send-btn" id="send">↑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <div class="footer-main">Created by Auraven Weblab (Super Intelligence)</div>
+      <div class="footer-warning">Auraven AI can make mistakes, so double check</div>
+      <div class="footer-copy">© 2026 Auraven AI. All rights reserved.</div>
+    </footer>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2>Settings</h2>
+    <label for="apiKey">Enter your API Key</label>
+    <input type="password" id="apiKey" placeholder="Enter your API Key" autocomplete="off">
+    <div class="modal-buttons">
+      <button class="secondary" id="cancelSettings">Cancel</button>
+      <button class="primary" id="saveSettings">Save</button>
+    </div>
+    <div class="status" id="settingsStatus"></div>
+    <div style="margin-top:17px;border-top:1px solid var(--border);padding-top:14px">
+      <button class="secondary" id="themeToggle" style="width:100%">Toggle Dark / Light Mode</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+const MODEL = "gemini-2.5-flash-lite";
+const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
+const $ = id => document.getElementById(id);
+
+let chats = {}, currentChatId = null, pendingFiles = [], isGenerating = false, controller = null;
+const STORAGE_CHATS = "auraven_chats_v1", STORAGE_KEY = "auraven_api_key", STORAGE_THEME = "auraven_theme";
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function escapeHTML(v) {
+  return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+}
+function toast(msg) {
+  const el = $("toast"); el.textContent = msg; el.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => el.style.display = "none", 2500);
+}
+function saveChats() { try { localStorage.setItem(STORAGE_CHATS, JSON.stringify(chats)); } catch(e) {} }
+function getCurrentChat() { return currentChatId ? chats[currentChatId] : null; }
+
+function createChat() {
+  const id = uid();
+  chats[id] = { id, title: "New Chat", created: Date.now(), messages: [] };
+  currentChatId = id; pendingFiles = []; renderAttachments(); saveChats(); renderAll();
+  $("sidebar").classList.add("closed");
+}
+
+function loadChat(id) {
+  if(!chats[id]) return;
+  currentChatId = id; pendingFiles = []; renderAttachments(); renderAll();
+  $("sidebar").classList.add("closed");
+}
+
+function deleteChat(id) {
+  delete chats[id];
+  if(currentChatId === id) {
+    const keys = Object.keys(chats);
+    currentChatId = keys.length ? keys[keys.length - 1] : null;
+  }
+  saveChats(); renderAll();
+}
+
+function deleteAllChats() {
+  chats = {}; currentChatId = null; pendingFiles = []; saveChats(); renderAll();
+  toast("History deleted");
+}
+
+function renderSidebar() {
+  const list = $("chatList"); list.innerHTML = "";
+  Object.values(chats).sort((a,b) => b.created - a.created).forEach(chat => {
+    const row = document.createElement("div");
+    row.className = "chat-item" + (chat.id === currentChatId ? " active" : "");
+    const name = document.createElement("span");
+    name.className = "chat-name"; name.textContent = "▤ " + (chat.title || "New Chat");
+    name.onclick = () => loadChat(chat.id);
+    const del = document.createElement("button");
+    del.className = "delete-one"; del.textContent = "×";
+    del.onclick = e => { e.stopPropagation(); deleteChat(chat.id); };
+    row.append(name, del); list.appendChild(row);
+  });
+}
+
+function renderMarkdown(source) {
+  let text = escapeHTML(source);
+  const codeBlocks = [];
+  text = text.replace(/```([a-zA-Z0-9_+-]*)
+?([\s\S]*?)```/g, (_, lang, code) => {
+    codeBlocks.push(code); return `%%CODE${codeBlocks.length - 1}%%`;
+  });
+  text = text.replace(/`([^`
+]+)`/g, (_, c) => `<code>${c}</code>`);
+  text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  text = text.replace(/\*(.+?)\*/g, "<em>$1</em>");
+  text = text.split("
+").map(l => l.trim() ? `<p>${l}</p>` : "").join("");
+  return text.replace(/%%CODE(\d+)%%/g, (_, i) => `<pre><button class="copy-code">Copy</button><code>${codeBlocks[i]}</code></pre>`);
+}
+
+function renderAll() { renderSidebar(); renderMessages(); }
+
+function renderMessages() {
+  const container = $("messages"); container.innerHTML = "";
+  const chat = getCurrentChat();
+  if(!chat || !chat.messages.length) {
+    container.innerHTML = `<div class="welcome"><h1>Auraven AI</h1><p>How can I help you today?</p></div>`;
+    return;
+  }
+  chat.messages.forEach(msg => {
+    const wrap = document.createElement("div");
+    wrap.className = "message " + (msg.role === "user" ? "user" : "assistant");
+    const role = document.createElement("div");
+    role.className = "role"; role.textContent = msg.role === "user" ? "You" : "Auraven AI";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    if(msg.role === "assistant") bubble.innerHTML = renderMarkdown(msg.text || "");
+    else bubble.textContent = msg.text || "";
+    wrap.append(role, bubble);
+    container.appendChild(wrap);
+  });
+  $("content").scrollTop = $("content").scrollHeight;
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = rej; r.readAsDataURL(file);
+  });
+}
+
+async function addFiles(files) {
+  for(const f of files) {
+    const isImg = f.type.startsWith("image/");
+    const data = await fileToBase64(f);
+    pendingFiles.push({
+      name: f.name, mime: f.type || "application/pdf",
+      data, preview: isImg ? URL.createObjectURL(f) : null
+    });
+    renderAttachments();
+  }
+}
+
+function renderAttachments() {
+  const area = $("attachments"); area.innerHTML = "";
+  pendingFiles.forEach((f, i) => {
+    const item = document.createElement("div"); item.className = "attachment";
+    if(f.preview) { const img = document.createElement("img"); img.src = f.preview; item.appendChild(img); }
+    else item.textContent = "FILE";
+    const rm = document.createElement("button"); rm.className = "remove-file"; rm.textContent = "×";
+    rm.onclick = () => { pendingFiles.splice(i, 1); renderAttachments(); };
+    item.appendChild(rm); area.appendChild(item);
+  });
+}
+
+async function sendMessage() {
+  if(isGenerating) { controller?.abort(); return; }
+  const prompt = $("prompt").value.trim();
+  if(!prompt && !pendingFiles.length) return;
+  const apiKey = localStorage.getItem(STORAGE_KEY);
+  if(!apiKey) { openSettings(); $("settingsStatus").textContent = "Please enter your API key first."; return; }
+  if(!currentChatId) createChat();
+
+  const chat = getCurrentChat();
+  const files = [...pendingFiles];
+  chat.messages.push({ role: "user", text: prompt, files });
+  if(chat.messages.length === 1) chat.title = prompt.slice(0, 30) || "New Chat";
+
+  pendingFiles = []; renderAttachments(); $("prompt").value = ""; $("prompt").style.height = "43px";
+  const answer = { role: "assistant", text: "" };
+  chat.messages.push(answer);
+  saveChats(); renderAll();
+
+  isGenerating = true; $("send").textContent = "■";
+  controller = new AbortController();
+
+  try {
+    const contents = chat.messages.slice(0, -1).map(m => {
+      const parts = [{ text: m.text || "" }];
+      if(m.files?.length) m.files.forEach(f => parts.push({ inlineData: { mimeType: f.mime, data: f.data } }));
+      return { role: m.role === "assistant" ? "model" : "user", parts };
+    });
+
+    const res = await fetch(API_BASE + MODEL + ":streamGenerateContent?alt=sse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: "You are Auraven AI, a helpful AI assistant." }] },
+        contents,
+        generationConfig: { thinkingConfig: { thinkingBudget: 0 } }
+      }),
+      signal: controller.signal
+    });
+
+    if(!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    while(true) {
+      const { value, done } = await reader.read();
+      if(done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("
+"); buffer = lines.pop() || "";
+      for(const line of lines) {
+        if(!line.startsWith("data:")) continue;
+        const d = line.slice(5).trim();
+        if(!d || d === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(d);
+          const t = chunk.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          if(t) {
+            answer.text += t;
+            const b = document.querySelector(".message.assistant:last-child .bubble");
+            if(b) { b.innerHTML = renderMarkdown(answer.text); $("content").scrollTop = $("content").scrollHeight; }
+          }
+        } catch(e) {}
+      }
+    }
+  } catch(err) {
+    answer.text = err.name === "AbortError" ? "Stopped." : "Error: " + err.message;
+  } finally {
+    isGenerating = false; $("send").textContent = "↑"; saveChats(); renderAll();
+  }
+}
+
+function downloadChat() {
+  const chat = getCurrentChat();
+  if(!chat || !chat.messages.length) return toast("No chat to download");
+  const txt = chat.messages.map(m => `${m.role === "user" ? "User" : "Auraven AI"}:
+${m.text}
+`).join("
+---
+");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
+  a.download = "Auraven-AI-Chat.txt"; a.click();
+}
+
+function openSettings() {
+  $("apiKey").value = localStorage.getItem(STORAGE_KEY) || "";
+  $("settingsModal").classList.add("show");
+}
+function closeSettings() { $("settingsModal").classList.remove("show"); }
+function saveSettings() {
+  const k = $("apiKey").value.trim();
+  if(k) localStorage.setItem(STORAGE_KEY, k); else localStorage.removeItem(STORAGE_KEY);
+  toast("Saved"); closeSettings();
+}
+
+function setTheme(t) { document.body.classList.toggle("dark", t === "dark"); localStorage.setItem(STORAGE_THEME, t); }
+setTheme(localStorage.getItem(STORAGE_THEME) || "light");
+
+$("newChat").onclick = createChat;
+$("settings").onclick = openSettings;
+$("sideSettings").onclick = openSettings;
+$("saveSettings").onclick = saveSettings;
+$("cancelSettings").onclick = closeSettings;
+$("download").onclick = downloadChat;
+$("sideDownload").onclick = downloadChat;
+$("deleteHistory").onclick = deleteAllChats;
+$("themeToggle").onclick = () => setTheme(document.body.classList.contains("dark") ? "light" : "dark");
+$("openSidebar").onclick = () => $("sidebar").classList.remove("closed");
+$("closeSidebar").onclick = () => $("sidebar").classList.add("closed");
+$("upload").onclick = () => $("fileInput").click();
+$("fileInput").onchange = e => { if(e.target.files.length) addFiles(e.target.files); e.target.value = ""; };
+$("send").onclick = sendMessage;
+$("prompt").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+document.addEventListener("click", e => {
+  if(e.target.classList.contains("copy-code")) {
+    navigator.clipboard.writeText(e.target.nextElementSibling?.textContent || "");
+    toast("Copied");
+  }
+});
+
+try {
+  const s = localStorage.getItem(STORAGE_CHATS);
+  if(s) chats = JSON.parse(s);
+  const ids = Object.keys(chats);
+  if(ids.length) currentChatId = ids[ids.length - 1];
+} catch(e) {}
+
+renderAll();
+})();
+</script>
+</body>
+</html>
